@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AAC User Assessment Tool</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Global calm assistive-tech styling */
+    :root {
+      --primary: #0f766e;       /* Deep teal */
+      --primary-hover: #115e59;
+      --accent: #0369a1;        /* Calm blue */
+      --bg-page: #f8fafc;       /* Soft slate white */
+      --bg-card: #ffffff;
+      --text-main: #0f172a;     /* High contrast slate 900 */
+      --text-muted: #475569;    /* Slate 600 */
+      --border-soft: #cbd5e1;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Prevent accidental scrolling or zooming inside interactive test pads */
+    .test-arena {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* Smooth highlight transition for scan grid */
+    .scan-tile {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .scan-tile.is-scanning {
+      border-color: #0f766e !important;
+      background-color: #ccfbf1 !important;
+      box-shadow: 0 0 0 5px rgba(15, 118, 110, 0.35);
+      transform: scale(1.02);
+      z-index: 10;
+    }
+
+    .scan-tile.is-goal {
+      border-color: #b45309;
+      background-color: #fef3c7;
+    }
+
+    .scan-tile.is-goal.is-scanning {
+      border-color: #0f766e !important;
+      background-color: #99f6e4 !important;
+      box-shadow: 0 0 0 6px rgba(15, 118, 110, 0.5);
+    }
+
+    /* Hold pad active state */
+    .hold-pad.is-pressed {
+      background-color: #0f766e !important;
+      color: #ffffff !important;
+      transform: scale(0.99);
+      box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Accessible focus ring */
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 3px solid #0284c7;
+      outline-offset: 2px;
+    }
+
+    /* Subtle pulse for active target */
+    @keyframes targetPop {
+      0% { transform: scale(0.88); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .target-btn {
+      animation: targetPop 0.16s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header & Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold text-lg shadow-sm" aria-hidden="true">
+            A
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">AAC User Assessment Tool</h1>
+            <p class="text-xs sm:text-sm text-slate-500">Calm motor, timing & scanning evaluation for assistive tech design</p>
+          </div>
+        </div>
+
+        <!-- Global Controls -->
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button id="audioToggleBtn" type="button" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-medium text-slate-700 transition">
+            <span id="audioIcon" aria-hidden="true">🔊</span>
+            <span id="audioLabel">Sound: On</span>
+          </button>
+          <span id="participantBadge" class="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold"></span>
+        </div>
+      </div>
+
+      <!-- 5-Section Tab Bar -->
+      <nav aria-label="Assessment Sections" class="flex overflow-x-auto gap-1 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <button data-tab="overview" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-teal-700 text-white shadow-sm">
+          Overview &amp; Setup
+        </button>
+        <button data-tab="tap" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
+          1. Tap Accuracy &amp; Size
+        </button>
+        <button data-tab="hold" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
+          2. Hold &amp; Release Timing
+        </button>
+        <button data-tab="scan" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
+          3. Scan Speed Test
+        </button>
+        <button data-tab="results" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
+          4. Results &amp; Recommendations
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Notification Banner (Toast replacing alert()) -->
+  <div id="toastBanner" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3">
+    <span id="toastText"></span>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== TAB 0: OVERVIEW & SETUP ==================== -->
+    <section id="tab-overview" class="tab-panel space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 border-b border-slate-100 pb-6 mb-6">
+          <div class="max-w-2xl">
+            <h2 class="text-2xl font-bold text-slate-900 mb-2">Running a Comfortable 15–20 Minute Session</h2>
+            <p class="text-slate-600 text-base leading-relaxed">
+              This tool helps find the <strong>lowest-effort, most repeatable</strong> input method for your participant.
+              The goal is comfort and consistency—not speed or maximum strength. Take short breaks between sections whenever needed.
+            </p>
+          </div>
+          <button id="resetAllBtn" type="button" class="self-start px-4 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-sm font-semibold transition">
+            Reset All Data
+          </button>
+        </div>
+
+        <!-- Inline Confirm Box for Reset (No confirm() dialog) -->
+        <div id="resetConfirmBox" class="hidden mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p class="text-sm text-rose-900 font-medium">Are you sure you want to clear all recorded test data and notes?</p>
+          <div class="flex gap-2">
+            <button id="confirmResetYes" type="button" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold">Yes, Reset Everything</button>
+            <button id="confirmResetNo" type="button" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-semibold">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Session Steps Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
+            <div class="text-teal-700 font-bold text-sm mb-1">Step 1 · ~5 mins</div>
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Tap Accuracy &amp; Size</h3>
+            <p class="text-sm text-slate-600">Compare Large (4cm), Medium (2.5cm), and Small (1.5cm) targets. Detects finger drag or resting touches automatically.</p>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
+            <div class="text-teal-700 font-bold text-sm mb-1">Step 2 · ~5 mins</div>
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Hold &amp; Release Timing</h3>
+            <p class="text-sm text-slate-600">Measures how long presses are held and muscle recovery time between reps to calculate Arduino debounce &amp; cooldown.</p>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
+            <div class="text-teal-700 font-bold text-sm mb-1">Step 3 · ~5 mins</div>
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Scan Speed Test</h3>
+            <p class="text-sm text-slate-600">Tests row/tile scanning at 1.0s to 3.0s intervals to find a calm, accurate pace with minimal overshoots.</p>
+          </div>
+        </div>
+
+        <!-- Participant & Notes Form -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label for="participantName" class="block text-sm font-semibold text-slate-800 mb-2">Participant Name or ID (optional)</label>
+            <input id="participantName" type="text" placeholder="e.g., Rohan (Session 1)" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 text-base focus:border-teal-600" />
+          </div>
+          <div>
+            <label for="inputMethodUsed" class="block text-sm font-semibold text-slate-800 mb-2">Primary Input Being Tested</label>
+            <select id="inputMethodUsed" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 text-base focus:border-teal-600">
+              <option value="Touchscreen (Finger / Palm)">Touchscreen (Finger / Palm)</option>
+              <option value="Physical Switch / Spacebar">Physical Switch / Spacebar</option>
+              <option value="Mouse / Trackpad / Joystick">Mouse / Trackpad / Joystick</option>
+              <option value="Head / Proximity Switch">Head / Proximity Switch</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label for="testerNotes" class="block text-sm font-semibold text-slate-800 mb-2">Tester Observations &amp; Comfort Notes</label>
+            <textarea id="testerNotes" rows="3" placeholder="Note posture, natural resting hand position, visible fatigue, preferred phrases, or language preferences (e.g., English + Hindi)..." class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 text-base focus:border-teal-600"></textarea>
+          </div>
+        </div>
+
+        <div class="mt-8 flex justify-end">
+          <button type="button" data-goto="tap" class="px-6 py-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-base shadow-sm transition">
+            Start Test 1: Tap Accuracy &rarr;
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: TAP ACCURACY & SIZE ==================== -->
+    <section id="tab-tap" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">1. Tap Accuracy &amp; Button Size Test</h2>
+            <p class="text-sm text-slate-600 mt-1">Select a target size and tap the teal circle as comfortably as possible. Taps outside the target are counted as misses.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Size Selector -->
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="Target Button Size">
+              <button data-size="large" class="size-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-white text-teal-800 shadow-sm">Large (~4cm)</button>
+              <button data-size="medium" class="size-btn px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900">Medium (~2.5cm)</button>
+              <button data-size="small" class="size-btn px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900">Small (~1.5cm)</button>
+            </div>
+
+            <!-- Target Count Selector -->
+            <select id="tapRoundCount" aria-label="Targets per round" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700">
+              <option value="6">6 targets</option>
+              <option value="8" selected>8 targets</option>
+              <option value="10">10 targets</option>
+              <option value="12">12 targets</option>
+            </select>
+
+            <button id="startTapTestBtn" type="button" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm shadow-sm transition">
+              Start Round
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Metrics Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5 pt-4 border-t border-slate-100">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-xs font-medium text-slate-500">Progress</div>
+            <div id="tapLiveProgress" class="text-lg font-bold text-slate-900">0 / 8</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-xs font-medium text-slate-500">Hits / Misses</div>
+            <div id="tapLiveHitsMisses" class="text-lg font-bold text-slate-900">0 / 0</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-xs font-medium text-slate-500">Accuracy</div>
+            <div id="tapLiveAccuracy" class="text-lg font-bold text-teal-700">—</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-xs font-medium text-slate-500">Avg Reaction</div>
+            <div id="tapLiveReaction" class="text-lg font-bold text-slate-900">—</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 col-span-2 sm:col-span-1">
+            <div class="text-xs font-medium text-slate-500">Avg Drag Dist</div>
+            <div id="tapLiveDrag" class="text-lg font-bold text-slate-900">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-Width Interactive Arena -->
+      <div id="tapArena" class="test-arena relative w-full h-[380px] sm:h-[440px] bg-white rounded-2xl border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center shadow-inner cursor-crosshair">
+        <div id="tapArenaPrompt" class="text-center px-6 max-w-md pointer-events-none">
+          <p class="text-xl font-bold text-slate-800 mb-2">Ready to test <span id="tapPromptSizeLabel" class="text-teal-700">Large (~4cm / 150px)</span></p>
+          <p class="text-sm text-slate-500">Click <strong>"Start Round"</strong> above to display the first target.</p>
+        </div>
+        <button id="tapTargetBtn" type="button" class="hidden target-btn absolute rounded-full bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-bold shadow-lg border-4 border-teal-200 flex items-center justify-center cursor-pointer transition-colors" aria-label="Tap Target">
+          TAP
+        </button>
+      </div>
+
+      <!-- Saved Size Comparison Summary -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="tapSizeCards"></div>
+    </section>
+
+    <!-- ==================== TAB 2: HOLD & RELEASE TIMING ==================== -->
+    <section id="tab-hold" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">2. Hold &amp; Release Timing Test</h2>
+            <p class="text-sm text-slate-600 mt-1">Ask him to press and comfortably release the pad <strong>10 times</strong> at a relaxed pace (or press <strong>Spacebar / Enter</strong>).</p>
+          </div>
+          <button id="resetHoldBtn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">
+            Restart 10 Reps
+          </button>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="mt-5">
+          <div class="flex justify-between text-sm font-semibold mb-1.5">
+            <span class="text-slate-700">Progress: <span id="holdRepCount" class="text-teal-700">0 / 10</span> reps</span>
+            <span id="holdStateLabel" class="text-slate-500">Waiting for first press</span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="holdProgressBar" class="h-full bg-teal-600 transition-all duration-200 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Huge Comfortable Full-Width Press Pad -->
+      <button id="holdPad" type="button" class="hold-pad test-arena w-full h-[260px] sm:h-[300px] rounded-3xl bg-white border-4 border-teal-700 shadow-md flex flex-col items-center justify-center gap-3 transition cursor-pointer">
+        <div id="holdRing" class="w-24 h-24 rounded-full border-4 border-teal-200 flex items-center justify-center bg-teal-50 text-teal-800 font-bold text-2xl">
+          <span id="holdLiveMs">0</span><span class="text-xs ml-0.5 font-medium">ms</span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-bold tracking-tight" id="holdPadText">PRESS &amp; RELEASE HERE</div>
+        <div class="text-sm opacity-75">Touchscreen, mouse click, Spacebar, or Enter</div>
+      </button>
+
+      <!-- Live Hold Metrics -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Avg Hold Time</div>
+          <div id="holdStatAvg" class="text-2xl font-bold text-slate-900 mt-1">—</div>
+          <div id="holdStatRange" class="text-xs text-slate-500 mt-1">Min / Max: —</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Avg Recovery Gap</div>
+          <div id="holdStatGap" class="text-2xl font-bold text-slate-900 mt-1">—</div>
+          <div id="holdStatBounces" class="text-xs text-slate-500 mt-1">Short bounces (&lt;100ms): 0</div>
+        </div>
+        <div class="bg-teal-50 rounded-2xl border border-teal-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-teal-800 uppercase tracking-wide">Suggested Debounce</div>
+          <div id="holdSuggestedDebounce" class="text-2xl font-bold text-teal-900 mt-1">—</div>
+          <div class="text-xs text-teal-700 mt-1">Hold threshold for Arduino</div>
+        </div>
+        <div class="bg-sky-50 rounded-2xl border border-sky-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-sky-800 uppercase tracking-wide">Suggested Cooldown</div>
+          <div id="holdSuggestedCooldown" class="text-2xl font-bold text-sky-900 mt-1">—</div>
+          <div class="text-xs text-sky-700 mt-1">Post-trigger lockout</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SCAN SPEED TEST ==================== -->
+    <section id="tab-scan" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">3. Scan Speed Test</h2>
+            <p class="text-sm text-slate-600 mt-1">Watch the teal highlight move across the 3&times;3 grid. When it lands on the amber <strong class="text-amber-700">GOAL</strong> tile, tap <strong>SELECT</strong> below or press Spacebar.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="scanIntervalSelect" class="text-sm font-semibold text-slate-700">Speed:</label>
+            <select id="scanIntervalSelect" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800">
+              <option value="1000">1.0 s per tile</option>
+              <option value="1500">1.5 s per tile</option>
+              <option value="2000" selected>2.0 s per tile</option>
+              <option value="2500">2.5 s per tile</option>
+              <option value="3000">3.0 s per tile</option>
+            </select>
+            <button id="scanStartStopBtn" type="button" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm shadow-sm transition">
+              Start Scan (5 Goals)
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Scan Metrics -->
+        <div class="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-700">
+          <span>Trial: <span id="scanTrialCount" class="text-teal-700">0 / 5</span></span>
+          <span>Hits: <span id="scanHitCount" class="text-emerald-700">0</span></span>
+          <span>Overshoots: <span id="scanOvershootCount" class="text-amber-700">0</span></span>
+          <span>Misses: <span id="scanMissCount" class="text-rose-700">0</span></span>
+          <span id="scanFeedbackMsg" class="ml-auto text-teal-800 font-bold"></span>
+        </div>
+      </div>
+
+      <!-- 3x3 High-Contrast AAC Tile Grid -->
+      <div id="scanGrid" class="grid grid-cols-3 gap-3 sm:gap-4" aria-label="Scanning AAC Grid">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Huge Bottom SELECT Bar -->
+      <button id="scanSelectBtn" type="button" class="test-arena w-full py-6 sm:py-7 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-teal-700 text-white font-bold text-2xl sm:text-3xl tracking-wide shadow-lg transition cursor-pointer disabled:opacity-50" disabled>
+        SELECT (or press Spacebar)
+      </button>
+    </section>
+
+    <!-- ==================== TAB 4: RESULTS & RECOMMENDATIONS ==================== -->
+    <section id="tab-results" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">4. Assessment Results &amp; Recommendations</h2>
+          <p class="text-sm text-slate-600 mt-1">All recommendations below are derived automatically from the session data.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="copySummaryBtn" type="button" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm shadow-sm transition">
+            Copy Summary
+          </button>
+          <button id="downloadCsvBtn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm transition">
+            Download CSV
+          </button>
+          <button id="downloadJsonBtn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm transition">
+            Download JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- Automated Hardware & UX Recommendations -->
+      <div class="bg-teal-50 rounded-2xl border border-teal-200 p-6 shadow-sm">
+        <h3 class="text-lg font-bold text-teal-950 mb-3 flex items-center gap-2">
+          <span aria-hidden="true">💡</span> Recommended Hardware &amp; UX Configuration
+        </h3>
+        <ul id="recommendationsList" class="space-y-2.5 text-sm sm:text-base text-teal-900">
+          <!-- Populated dynamically -->
+        </ul>
+      </div>
+
+      <!-- Tap Accuracy Comparison Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-6 py-4 border-b border-slate-100">
+          <h3 class="font-bold text-lg text-slate-900">Tap Accuracy by Button Size</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="px-6 py-3">Button Size</th>
+                <th class="px-6 py-3">Hits / Total</th>
+                <th class="px-6 py-3">Misses (Outside)</th>
+                <th class="px-6 py-3">Accuracy</th>
+                <th class="px-6 py-3">Avg Reaction</th>
+                <th class="px-6 py-3">Avg Drag Dist</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTapBody" class="divide-y divide-slate-100 text-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Hold & Scan Summary Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Hold Timing Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h3 class="font-bold text-lg text-slate-900 mb-4">Hold &amp; Release Timing</h3>
+          <div id="resultsHoldContent" class="text-sm text-slate-600 space-y-2"></div>
+        </div>
+
+        <!-- Scan Speed Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-6 py-4 border-b border-slate-100">
+            <h3 class="font-bold text-lg text-slate-900">Scan Speed Performance</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">Interval</th>
+                  <th class="px-4 py-3">Accuracy</th>
+                  <th class="px-4 py-3">Overshoots</th>
+                  <th class="px-4 py-3">Avg Latency</th>
+                </tr>
+              </thead>
+              <tbody id="resultsScanBody" class="divide-y divide-slate-100 text-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Subtle Footer -->
+  <footer class="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+    AAC User Assessment Tool &middot; All data stays locally in your browser until exported.
+  </footer>
+
+  <script>
+    // =========================================================================
+    // STATE MANAGEMENT & CONSTANTS
+    // =========================================================================
+    const SIZE_CONFIG = {
+      large:  { label: 'Large (~4cm)',  px: 150, desc: '150px' },
+      medium: { label: 'Medium (~2.5cm)', px: 96,  desc: '96px' },
+      small:  { label: 'Small (~1.5cm)', px: 60,  desc: '60px' }
+    };
+
+    const SCAN_TILES = [
+      { id: 0, label: 'YES',   icon: '✓' },
+      { id: 1, label: 'NO',    icon: '✕' },
+      { id: 2, label: 'HELP',  icon: '!' },
+      { id: 3, label: 'WATER', icon: '💧' },
+      { id: 4, label: 'WAIT',  icon: '⏳' },
+      { id: 5, label: 'PAIN',  icon: '⚠' },
+      { id: 6, label: 'HAPPY', icon: '☺' },
+      { id: 7, label: 'TIRED', icon: '🌙' },
+      { id: 8, label: 'HOME',  icon: '⌂' }
+    ];
+
+    let state = {
+      meta: {
+        participantName: '',
+        inputMethod: 'Touchscreen (Finger / Palm)',
+        notes: '',
+        createdAt: new Date().toISOString()
+      },
+      audioEnabled: true,
+      tap: {
+        currentSize: 'large',
+        results: { large: null, medium: null, small: null }
+      },
+      hold: {
+        holds: [],
+        gaps: [],
+        bounces: 0,
+        completed: false
+      },
+      scan: {
+        results: {} // keyed by interval ms (e.g. "2000")
+      }
+    };
+
+    // =========================================================================
+    // WEB AUDIO API (GENTLE BEEP, ZERO EXTERNAL FILES)
+    // =========================================================================
+    let audioCtx = null;
+    function playBeep(freq = 520, duration = 0.08, volume = 0.08) {
+      if (!state.audioEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Silently ignore audio errors in restricted browsers
+      }
+    }
+
+    // Toast notification helper (replaces alert())
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================================
+    // NAVIGATION & GLOBAL CONTROLS
+    // =========================================================================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        btn.className = isActive
+          ? 'tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-teal-700 text-white shadow-sm'
+          : 'tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100';
+      });
+
+      if (tabId !== 'scan' && scanRunning) stopScanTest();
+      if (tabId === 'results') renderResultsDashboard();
+      if (tabId === 'tap') renderTapSizeCards();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+    });
+
+    document.getElementById('audioToggleBtn').addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      document.getElementById('audioIcon').textContent = state.audioEnabled ? '🔊' : '🔇';
+      document.getElementById('audioLabel').textContent = state.audioEnabled ? 'Sound: On' : 'Sound: Off';
+      if (state.audioEnabled) playBeep(600, 0.06);
+    });
+
+    // Meta inputs sync
+    const participantInput = document.getElementById('participantName');
+    const participantBadge = document.getElementById('participantBadge');
+    participantInput.addEventListener('input', (e) => {
+      state.meta.participantName = e.target.value.trim();
+      if (state.meta.participantName) {
+        participantBadge.textContent = state.meta.participantName;
+        participantBadge.classList.remove('hidden');
+      } else {
+        participantBadge.classList.add('hidden');
+      }
+    });
+    document.getElementById('inputMethodUsed').addEventListener('change', (e) => {
+      state.meta.inputMethod = e.target.value;
+    });
+    document.getElementById('testerNotes').addEventListener('input', (e) => {
+      state.meta.notes = e.target.value;
+    });
+
+    // Inline Reset confirmation
+    const resetConfirmBox = document.getElementById('resetConfirmBox');
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      resetConfirmBox.classList.remove('hidden');
+    });
+    document.getElementById('confirmResetNo').addEventListener('click', () => {
+      resetConfirmBox.classList.add('hidden');
+    });
+    document.getElementById('confirmResetYes').addEventListener('click', () => {
+      state.tap.results = { large: null, medium: null, small: null };
+      state.hold = { holds: [], gaps: [], bounces: 0, completed: false };
+      state.scan.results = {};
+      state.meta.participantName = '';
+      state.meta.notes = '';
+      participantInput.value = '';
+      document.getElementById('testerNotes').value = '';
+      participantBadge.classList.add('hidden');
+      resetHoldTest();
+      renderTapSizeCards();
+      renderResultsDashboard();
+      resetConfirmBox.classList.add('hidden');
+      showToast('All assessment data has been reset.');
+    });
+
+    // =========================================================================
+    // TEST 1: TAP ACCURACY & BUTTON SIZE
+    // =========================================================================
+    const tapArena = document.getElementById('tapArena');
+    const tapTargetBtn = document.getElementById('tapTargetBtn');
+    const tapArenaPrompt = document.getElementById('tapArenaPrompt');
+
+    let tapSession = {
+      active: false,
+      totalTargets: 8,
+      hits: 0,
+      misses: 0,
+      reactions: [],
+      drags: [],
+      targetShownAt: 0,
+      pointerDownPos: null
+    };
+
+    document.querySelectorAll('.size-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (tapSession.active) return;
+        state.tap.currentSize = btn.dataset.size;
+        document.querySelectorAll('.size-btn').forEach(b => {
+          const active = b.dataset.size === state.tap.currentSize;
+          b.className = active
+            ? 'size-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-white text-teal-800 shadow-sm'
+            : 'size-btn px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900';
+        });
+        const cfg = SIZE_CONFIG[state.tap.currentSize];
+        document.getElementById('tapPromptSizeLabel').textContent = `${cfg.label} / ${cfg.desc}`;
+      });
+    });
+
+    document.getElementById('startTapTestBtn').addEventListener('click', startTapRound);
+
+    function startTapRound() {
+      const count = parseInt(document.getElementById('tapRoundCount').value, 10) || 8;
+      tapSession = {
+        active: true,
+        totalTargets: count,
+        hits: 0,
+        misses: 0,
+        reactions: [],
+        drags: [],
+        targetShownAt: 0,
+        pointerDownPos: null
+      };
+      tapArenaPrompt.classList.add('hidden');
+      updateTapLiveUI();
+      showNextTapTarget();
+    }
+
+    function showNextTapTarget() {
+      const cfg = SIZE_CONFIG[state.tap.currentSize];
+      const size = cfg.px;
+      const arenaRect = tapArena.getBoundingClientRect();
+      const pad = 20;
+      const maxX = Math.max(pad, arenaRect.width - size - pad);
+      const maxY = Math.max(pad, arenaRect.height - size - pad);
+      const x = pad + Math.random() * (maxX - pad);
+      const y = pad + Math.random() * (maxY - pad);
+
+      tapTargetBtn.style.width = `${size}px`;
+      tapTargetBtn.style.height = `${size}px`;
+      tapTargetBtn.style.left = `${x}px`;
+      tapTargetBtn.style.top = `${y}px`;
+      tapTargetBtn.style.fontSize = size >= 120 ? '1.35rem' : size >= 80 ? '1rem' : '0.8rem';
+      tapTargetBtn.classList.remove('hidden');
+
+      // Re-trigger pop animation
+      tapTargetBtn.style.animation = 'none';
+      tapTargetBtn.offsetHeight;
+      tapTargetBtn.style.animation = '';
+
+      tapSession.targetShownAt = performance.now();
+    }
+
+    tapTargetBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      tapSession.pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    tapTargetBtn.addEventListener('pointerup', (e) => {
+      e.stopPropagation();
+      if (!tapSession.active) return;
+
+      const reaction = Math.round(performance.now() - tapSession.targetShownAt);
+      let drag = 0;
+      if (tapSession.pointerDownPos) {
+        drag = Math.round(Math.hypot(
+          e.clientX - tapSession.pointerDownPos.x,
+          e.clientY - tapSession.pointerDownPos.y
+        ));
+      }
+      tapSession.pointerDownPos = null;
+
+      tapSession.hits++;
+      tapSession.reactions.push(reaction);
+      tapSession.drags.push(drag);
+      playBeep(660, 0.07, 0.08);
+      updateTapLiveUI();
+
+      if (tapSession.hits >= tapSession.totalTargets) {
+        finishTapRound();
+      } else {
+        showNextTapTarget();
+      }
+    });
+
+    // Misses when tapping arena outside target
+    tapArena.addEventListener('pointerdown', (e) => {
+      if (!tapSession.active) return;
+      if (e.target === tapArena) {
+        tapSession.misses++;
+        playBeep(240, 0.08, 0.06);
+        updateTapLiveUI();
+      }
+    });
+
+    function finishTapRound() {
+      tapSession.active = false;
+      tapTargetBtn.classList.add('hidden');
+      tapArenaPrompt.classList.remove('hidden');
+
+      const totalAttempts = tapSession.hits + tapSession.misses;
+      const accuracy = totalAttempts > 0 ? Math.round((tapSession.hits / totalAttempts) * 100) : 0;
+      const avgReaction = avg(tapSession.reactions);
+      const avgDrag = avg(tapSession.drags);
+
+      state.tap.results[state.tap.currentSize] = {
+        hits: tapSession.hits,
+        totalTargets: tapSession.totalTargets,
+        misses: tapSession.misses,
+        accuracy,
+        avgReaction,
+        avgDrag
+      };
+
+      renderTapSizeCards();
+      showToast(`Saved ${SIZE_CONFIG[state.tap.currentSize].label}: ${accuracy}% accuracy, ${avgReaction}ms avg.`);
+    }
+
+    function updateTapLiveUI() {
+      const totalAttempts = tapSession.hits + tapSession.misses;
+      const acc = totalAttempts > 0 ? Math.round((tapSession.hits / totalAttempts) * 100) + '%' : '—';
+      document.getElementById('tapLiveProgress').textContent = `${tapSession.hits} / ${tapSession.totalTargets}`;
+      document.getElementById('tapLiveHitsMisses').textContent = `${tapSession.hits} / ${tapSession.misses}`;
+      document.getElementById('tapLiveAccuracy').textContent = acc;
+      document.getElementById('tapLiveReaction').textContent = tapSession.reactions.length ? `${avg(tapSession.reactions)} ms` : '—';
+      document.getElementById('tapLiveDrag').textContent = tapSession.drags.length ? `${avg(tapSession.drags)} px` : '—';
+    }
+
+    function renderTapSizeCards() {
+      const container = document.getElementById('tapSizeCards');
+      container.innerHTML = Object.keys(SIZE_CONFIG).map(key => {
+        const cfg = SIZE_CONFIG[key];
+        const r = state.tap.results[key];
+        return `
+          <div class="bg-white rounded-2xl border ${r ? 'border-teal-300' : 'border-slate-200'} p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">${cfg.label}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full ${r ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-500'} font-semibold">
+                ${r ? 'Saved' : 'Not tested'}
+              </span>
+            </div>
+            ${r ? `
+              <div class="grid grid-cols-3 gap-2 text-center mt-2">
+                <div class="bg-slate-50 rounded-lg p-2">
+                  <div class="text-xs text-slate-500">Acc</div>
+                  <div class="font-bold text-teal-700">${r.accuracy}%</div>
+                </div>
+                <div class="bg-slate-50 rounded-lg p-2">
+                  <div class="text-xs text-slate-500">React</div>
+                  <div class="font-bold text-slate-900">${r.avgReaction}ms</div>
+                </div>
+                <div class="bg-slate-50 rounded-lg p-2">
+                  <div class="text-xs text-slate-500">Drag</div>
+                  <div class="font-bold text-slate-900">${r.avgDrag}px</div>
+                </div>
+              </div>
+            ` : `<p class="text-xs text-slate-400">Run this size to compare comfort and accuracy.</p>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // TEST 2: HOLD & RELEASE TIMING
+    // =========================================================================
+    const holdPad = document.getElementById('holdPad');
+    let holdActive = false;
+    let holdStart = 0;
+    let lastReleaseTime = null;
+    let holdTimerRaf = null;
+    const MAX_HOLD_REPS = 10;
+
+    function startHoldPress() {
+      if (state.hold.holds.length >= MAX_HOLD_REPS || holdActive) return;
+      holdActive = true;
+      holdStart = performance.now();
+      holdPad.classList.add('is-pressed');
+      document.getElementById('holdPadText').textContent = 'HOLDING...';
+      document.getElementById('holdStateLabel').textContent = 'Pressing';
+
+      if (lastReleaseTime !== null) {
+        const gap = Math.round(holdStart - lastReleaseTime);
+        state.hold.gaps.push(gap);
+      }
+
+      const tick = () => {
+        if (!holdActive) return;
+        const elapsed = Math.round(performance.now() - holdStart);
+        document.getElementById('holdLiveMs').textContent = elapsed;
+        holdTimerRaf = requestAnimationFrame(tick);
+      };
+      holdTimerRaf = requestAnimationFrame(tick);
+    }
+
+    function endHoldPress() {
+      if (!holdActive) return;
+      holdActive = false;
+      cancelAnimationFrame(holdTimerRaf);
+      const duration = Math.round(performance.now() - holdStart);
+      lastReleaseTime = performance.now();
+
+      holdPad.classList.remove('is-pressed');
+      document.getElementById('holdLiveMs').textContent = duration;
+
+      if (duration < 100) {
+        state.hold.bounces++;
+        playBeep(300, 0.05, 0.05);
+      } else {
+        playBeep(560, 0.08, 0.08);
+      }
+
+      state.hold.holds.push(duration);
+      const count = state.hold.holds.length;
+
+      if (count >= MAX_HOLD_REPS) {
+        state.hold.completed = true;
+        document.getElementById('holdPadText').textContent = '10 REPS COMPLETE!';
+        document.getElementById('holdStateLabel').textContent = 'Done — view Results tab';
+        showToast('Hold & Release test complete! Thresholds calculated.');
+      } else {
+        document.getElementById('holdPadText').textContent = 'PRESS & RELEASE HERE';
+        document.getElementById('holdStateLabel').textContent = `Last hold: ${duration} ms`;
+      }
+      updateHoldStatsUI();
+    }
+
+    holdPad.addEventListener('pointerdown', (e) => { e.preventDefault(); startHoldPress(); });
+    window.addEventListener('pointerup', () => { if (holdActive) endHoldPress(); });
+    window.addEventListener('pointercancel', () => { if (holdActive) endHoldPress(); });
+
+    // Keyboard Spacebar / Enter support for Hold Test & Scan Test
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const holdVisible = !document.getElementById('tab-hold').classList.contains('hidden');
+      const scanVisible = !document.getElementById('tab-scan').classList.contains('hidden');
+
+      if (holdVisible && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        if (!e.repeat) startHoldPress();
+      } else if (scanVisible && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        if (!e.repeat && scanRunning) handleScanSelect();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const holdVisible = !document.getElementById('tab-hold').classList.contains('hidden');
+      if (holdVisible && (e.code === 'Space' || e.code === 'Enter')) {
+        endHoldPress();
+      }
+    });
+
+    document.getElementById('resetHoldBtn').addEventListener('click', resetHoldTest);
+    function resetHoldTest() {
+      state.hold = { holds: [], gaps: [], bounces: 0, completed: false };
+      lastReleaseTime = null;
+      document.getElementById('holdLiveMs').textContent = '0';
+      document.getElementById('holdPadText').textContent = 'PRESS & RELEASE HERE';
+      document.getElementById('holdStateLabel').textContent = 'Waiting for first press';
+      updateHoldStatsUI();
+    }
+
+    function computeHoldRecommendations() {
+      if (!state.hold.holds.length) return null;
+      const avgHold = avg(state.hold.holds);
+      const minHold = Math.min(...state.hold.holds);
+      const maxHold = Math.max(...state.hold.holds);
+      const avgGap = state.hold.gaps.length ? avg(state.hold.gaps) : 0;
+
+      // Suggested Arduino debounce: 50% of avg hold, clamped cleanly between 100ms and 350ms
+      const debounce = Math.max(100, Math.min(350, Math.round((avgHold * 0.45) / 10) * 10));
+      // Suggested cooldown: cover max hold + slight muscle release buffer
+      const cooldown = Math.max(400, Math.min(1800, Math.round(((maxHold * 1.15) + 150) / 50) * 50));
+
+      return { avgHold, minHold, maxHold, avgGap, bounces: state.hold.bounces, debounce, cooldown };
+    }
+
+    function updateHoldStatsUI() {
+      const count = state.hold.holds.length;
+      document.getElementById('holdRepCount').textContent = `${count} / ${MAX_HOLD_REPS}`;
+      document.getElementById('holdProgressBar').style.width = `${(count / MAX_HOLD_REPS) * 100}%`;
+
+      const rec = computeHoldRecommendations();
+      if (!rec) {
+        document.getElementById('holdStatAvg').textContent = '—';
+        document.getElementById('holdStatRange').textContent = 'Min / Max: —';
+        document.getElementById('holdStatGap').textContent = '—';
+        document.getElementById('holdStatBounces').textContent = 'Short bounces (<100ms): 0';
+        document.getElementById('holdSuggestedDebounce').textContent = '—';
+        document.getElementById('holdSuggestedCooldown').textContent = '—';
+        return;
+      }
+
+      document.getElementById('holdStatAvg').textContent = `${rec.avgHold} ms`;
+      document.getElementById('holdStatRange').textContent = `Min / Max: ${rec.minHold} / ${rec.maxHold} ms`;
+      document.getElementById('holdStatGap').textContent = rec.avgGap ? `${rec.avgGap} ms` : '—';
+      document.getElementById('holdStatBounces').textContent = `Short bounces (<100ms): ${rec.bounces}`;
+      document.getElementById('holdSuggestedDebounce').textContent = `${rec.debounce} ms`;
+      document.getElementById('holdSuggestedCooldown').textContent = `${rec.cooldown} ms`;
+    }
+
+    // =========================================================================
+    // TEST 3: SCAN SPEED TEST
+    // =========================================================================
+    const scanGrid = document.getElementById('scanGrid');
+    const scanSelectBtn = document.getElementById('scanSelectBtn');
+    const scanStartStopBtn = document.getElementById('scanStartStopBtn');
+
+    let scanRunning = false;
+    let scanTimer = null;
+    let scanIndex = -1;
+    let scanGoalIndex = -1;
+    let scanIntervalMs = 2000;
+    let scanStepStartedAt = 0;
+    let scanSession = { trials: 0, maxTrials: 5, hits: 0, overshoots: 0, misses: 0, latencies: [] };
+
+    function buildScanGrid() {
+      scanGrid.innerHTML = SCAN_TILES.map(t => `
+        <div id="scan-tile-${t.id}" class="scan-tile relative rounded-2xl border-4 border-slate-300 bg-white p-5 sm:p-7 flex flex-col items-center justify-center shadow-sm min-h-[100px] sm:min-h-[120px]">
+          <span class="goal-badge hidden absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] sm:text-xs font-bold tracking-wide">GOAL</span>
+          <span class="text-2xl sm:text-3xl mb-1" aria-hidden="true">${t.icon}</span>
+          <span class="text-base sm:text-xl font-bold text-slate-900">${t.label}</span>
+        </div>
+      `).join('');
+    }
+    buildScanGrid();
+
+    scanStartStopBtn.addEventListener('click', () => {
+      if (scanRunning) stopScanTest();
+      else startScanTest();
+    });
+
+    scanSelectBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (scanRunning) handleScanSelect();
+    });
+
+    function startScanTest() {
+      scanIntervalMs = parseInt(document.getElementById('scanIntervalSelect').value, 10) || 2000;
+      scanSession = { trials: 0, maxTrials: 5, hits: 0, overshoots: 0, misses: 0, latencies: [] };
+      scanRunning = true;
+      scanIndex = -1;
+      scanStartStopBtn.textContent = 'Stop Scan';
+      scanStartStopBtn.classList.replace('bg-teal-700', 'bg-rose-700');
+      scanStartStopBtn.classList.replace('hover:bg-teal-800', 'hover:bg-rose-800');
+      scanSelectBtn.disabled = false;
+      document.getElementById('scanFeedbackMsg').textContent = '';
+
+      pickNewScanGoal();
+      updateScanLiveUI();
+      advanceScanStep();
+      scanTimer = setInterval(advanceScanStep, scanIntervalMs);
+    }
+
+    function stopScanTest() {
+      scanRunning = false;
+      clearInterval(scanTimer);
+      scanStartStopBtn.textContent = 'Start Scan (5 Goals)';
+      scanStartStopBtn.classList.replace('bg-rose-700', 'bg-teal-700');
+      scanStartStopBtn.classList.replace('hover:bg-rose-800', 'hover:bg-teal-800');
+      scanSelectBtn.disabled = true;
+      document.querySelectorAll('.scan-tile').forEach(el => {
+        el.classList.remove('is-scanning', 'is-goal');
+        el.querySelector('.goal-badge').classList.add('hidden');
+      });
+    }
+
+    function pickNewScanGoal() {
+      document.querySelectorAll('.scan-tile').forEach(el => {
+        el.classList.remove('is-goal');
+        el.querySelector('.goal-badge').classList.add('hidden');
+      });
+      let nextGoal;
+      do {
+        nextGoal = Math.floor(Math.random() * SCAN_TILES.length);
+      } while (nextGoal === scanGoalIndex);
+      scanGoalIndex = nextGoal;
+      const el = document.getElementById(`scan-tile-${scanGoalIndex}`);
+      el.classList.add('is-goal');
+      el.querySelector('.goal-badge').classList.remove('hidden');
+    }
+
+    function advanceScanStep() {
+      if (scanIndex >= 0) {
+        document.getElementById(`scan-tile-${scanIndex}`).classList.remove('is-scanning');
+      }
+      scanIndex = (scanIndex + 1) % SCAN_TILES.length;
+      document.getElementById(`scan-tile-${scanIndex}`).classList.add('is-scanning');
+      scanStepStartedAt = performance.now();
+      playBeep(390, 0.035, 0.04);
+    }
+
+    function handleScanSelect() {
+      const latency = Math.round(performance.now() - scanStepStartedAt);
+      const nextAfterGoal = (scanGoalIndex + 1) % SCAN_TILES.length;
+      scanSession.trials++;
+
+      const msgEl = document.getElementById('scanFeedbackMsg');
+      if (scanIndex === scanGoalIndex) {
+        scanSession.hits++;
+        scanSession.latencies.push(latency);
+        msgEl.textContent = `Hit! (${latency} ms)`;
+        msgEl.className = 'ml-auto font-bold text-emerald-700';
+        playBeep(700, 0.09, 0.09);
+      } else if (scanIndex === nextAfterGoal) {
+        scanSession.overshoots++;
+        msgEl.textContent = 'Overshoot (1 tile late)';
+        msgEl.className = 'ml-auto font-bold text-amber-700';
+        playBeep(300, 0.09, 0.07);
+      } else {
+        scanSession.misses++;
+        msgEl.textContent = 'Miss (wrong tile)';
+        msgEl.className = 'ml-auto font-bold text-rose-700';
+        playBeep(220, 0.09, 0.07);
+      }
+
+      updateScanLiveUI();
+
+      if (scanSession.trials >= scanSession.maxTrials) {
+        const accuracy = Math.round((scanSession.hits / scanSession.maxTrials) * 100);
+        const avgLatency = scanSession.latencies.length ? avg(scanSession.latencies) : null;
+        state.scan.results[scanIntervalMs] = {
+          intervalMs: scanIntervalMs,
+          trials: scanSession.maxTrials,
+          hits: scanSession.hits,
+          overshoots: scanSession.overshoots,
+          misses: scanSession.misses,
+          accuracy,
+          avgLatency
+        };
+        stopScanTest();
+        showToast(`Saved ${scanIntervalMs / 1000}s scan speed: ${accuracy}% accuracy.`);
+      } else {
+        pickNewScanGoal();
+      }
+    }
+
+    function updateScanLiveUI() {
+      document.getElementById('scanTrialCount').textContent = `${scanSession.trials} / ${scanSession.maxTrials}`;
+      document.getElementById('scanHitCount').textContent = scanSession.hits;
+      document.getElementById('scanOvershootCount').textContent = scanSession.overshoots;
+      document.getElementById('scanMissCount').textContent = scanSession.misses;
+    }
+
+    // =========================================================================
+    // TAB 4: RESULTS, RECOMMENDATIONS & EXPORT
+    // =========================================================================
+    function buildRecommendations() {
+      const recs = [];
+      const tapR = state.tap.results;
+      const holdR = computeHoldRecommendations();
+      const scanKeys = Object.keys(state.scan.results).map(Number).sort((a, b) => a - b);
+
+      // Tap size & drag recommendations
+      if (tapR.large || tapR.medium || tapR.small) {
+        const tested = Object.entries(tapR).filter(([, v]) => v);
+        const bestSmall = tapR.small && tapR.small.accuracy >= 85;
+        const bestMed = tapR.medium && tapR.medium.accuracy >= 85;
+        if (bestSmall) {
+          recs.push('Button Size: <strong>Small (~1.5cm)</strong> buttons are accurate enough, allowing denser keyboards and phrase grids.');
+        } else if (bestMed) {
+          recs.push('Button Size: Use <strong>Medium (~2.5cm) or larger</strong> tiles for a good balance of comfort and vocabulary density.');
+        } else {
+          recs.push('Button Size: Prioritize <strong>Large (~4cm / 150px+)</strong> high-contrast buttons or switch to 2-switch scanning to minimize effort.');
+        }
+
+        const avgAllDrag = avg(tested.map(([, v]) => v.avgDrag));
+        if (avgAllDrag > 25) {
+          recs.push(`Touch Trigger: Significant finger drag detected (avg <strong>${avgAllDrag}px</strong>). Trigger actions on <strong>finger release (lift-off)</strong> rather than initial press, or add a physical keyguard.`);
+        }
+      }
+
+      // Hold & Release recommendations
+      if (holdR) {
+        recs.push(`Arduino Firmware: Set minimum hold debounce to <strong>${holdR.debounce}ms</strong> and post-trigger cooldown to <strong>${holdR.cooldown}ms</strong> to prevent accidental double-triggers.`);
+        if (holdR.bounces > 0) {
+          recs.push(`Switch Stability: Detected <strong>${holdR.bounces} short bounce(s) (&lt;100ms)</strong>. A TTP223 capacitive pad or FSR with tuned software hold threshold will be cleaner than a loose mechanical switch.`);
+        }
+      }
+
+      // Scan speed recommendations
+      if (scanKeys.length) {
+        const sortedByAcc = scanKeys.map(k => state.scan.results[k])
+          .sort((a, b) => (b.accuracy - a.accuracy) || (a.overshoots - b.overshoots) || (a.intervalMs - b.intervalMs));
+        const best = sortedByAcc[0];
+        recs.push(`Recommended Scan Speed: <strong>${(best.intervalMs / 1000).toFixed(1)}s per tile</strong> (${best.accuracy}% accuracy, ${best.overshoots} overshoot${best.overshoots === 1 ? '' : 's'}).`);
+      }
+
+      if (!recs.length) {
+        recs.push('Complete at least one assessment test (Tap, Hold & Release, or Scan Speed) to generate tailored hardware and UX recommendations.');
+      }
+      return recs;
+    }
+
+    function renderResultsDashboard() {
+      // Recommendations
+      document.getElementById('recommendationsList').innerHTML = buildRecommendations()
+        .map(r => `<li class="flex items-start gap-2"><span class="text-teal-700 font-bold mt-0.5">&bull;</span><span>${r}</span></li>`).join('');
+
+      // Tap Table
+      document.getElementById('resultsTapBody').innerHTML = Object.keys(SIZE_CONFIG).map(key => {
+        const cfg = SIZE_CONFIG[key];
+        const r = state.tap.results[key];
+        if (!r) {
+          return `<tr><td class="px-6 py-3 font-medium">${cfg.label}</td><td colspan="5" class="px-6 py-3 text-slate-400">Not tested yet</td></tr>`;
+        }
+        return `
+          <tr>
+            <td class="px-6 py-3 font-semibold">${cfg.label}</td>
+            <td class="px-6 py-3">${r.hits} / ${r.totalTargets}</td>
+            <td class="px-6 py-3">${r.misses}</td>
+            <td class="px-6 py-3 font-bold text-teal-700">${r.accuracy}%</td>
+            <td class="px-6 py-3">${r.avgReaction} ms</td>
+            <td class="px-6 py-3">${r.avgDrag} px</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Hold Content
+      const holdR = computeHoldRecommendations();
+      const holdEl = document.getElementById('resultsHoldContent');
+      if (!holdR) {
+        holdEl.innerHTML = '<p class="text-slate-400">No hold &amp; release data recorded yet.</p>';
+      } else {
+        holdEl.innerHTML = `
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Reps Recorded</span><strong class="text-slate-900">${state.hold.holds.length}</strong></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Average Hold</span><strong class="text-slate-900">${holdR.avgHold} ms</strong></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Min / Max Hold</span><strong class="text-slate-900">${holdR.minHold} / ${holdR.maxHold} ms</strong></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Avg Recovery Gap</span><strong class="text-slate-900">${holdR.avgGap ? holdR.avgGap + ' ms' : '—'}</strong></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Suggested Debounce</span><strong class="text-teal-700">${holdR.debounce} ms</strong></div>
+          <div class="flex justify-between py-1.5"><span>Suggested Cooldown</span><strong class="text-sky-700">${holdR.cooldown} ms</strong></div>
+        `;
+      }
+
+      // Scan Table
+      const scanKeys = Object.keys(state.scan.results).map(Number).sort((a, b) => a - b);
+      const scanBody = document.getElementById('resultsScanBody');
+      if (!scanKeys.length) {
+        scanBody.innerHTML = `<tr><td colspan="4" class="px-4 py-4 text-slate-400">No scan speed tests completed yet.</td></tr>`;
+      } else {
+        scanBody.innerHTML = scanKeys.map(k => {
+          const s = state.scan.results[k];
+          return `
+            <tr>
+              <td class="px-4 py-3 font-semibold">${(s.intervalMs / 1000).toFixed(1)} s</td>
+              <td class="px-4 py-3 font-bold text-teal-700">${s.accuracy}%</td>
+              <td class="px-4 py-3">${s.overshoots}</td>
+              <td class="px-4 py-3">${s.avgLatency !== null ? s.avgLatency + ' ms' : '—'}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // Export Helpers
+    function buildPlainSummary() {
+      const lines = [
+        `AAC User Assessment Summary`,
+        `Participant: ${state.meta.participantName || 'Not specified'}`,
+        `Input Tested: ${state.meta.inputMethod}`,
+        `Date: ${new Date().toLocaleDateString()}`,
+        state.meta.notes ? `Notes: ${state.meta.notes}` : '',
+        '',
+        '--- Tap Accuracy ---'
+      ];
+      Object.keys(SIZE_CONFIG).forEach(k => {
+        const r = state.tap.results[k];
+        if (r) lines.push(`${SIZE_CONFIG[k].label}: ${r.accuracy}% (${r.hits}/${r.totalTargets} hits, ${r.misses} misses, ${r.avgReaction}ms react, ${r.avgDrag}px drag)`);
+      });
+
+      const h = computeHoldRecommendations();
+      if (h) {
+        lines.push('', '--- Hold & Release Timing ---');
+        lines.push(`Avg Hold: ${h.avgHold}ms (Min ${h.minHold}ms / Max ${h.maxHold}ms), Avg Gap: ${h.avgGap}ms, Bounces: ${h.bounces}`);
+        lines.push(`Suggested Arduino Debounce: ${h.debounce}ms | Cooldown: ${h.cooldown}ms`);
+      }
+
+      const scanKeys = Object.keys(state.scan.results).map(Number).sort((a, b) => a - b);
+      if (scanKeys.length) {
+        lines.push('', '--- Scan Speed ---');
+        scanKeys.forEach(k => {
+          const s = state.scan.results[k];
+          lines.push(`${(s.intervalMs / 1000).toFixed(1)}s: ${s.accuracy}% acc, ${s.overshoots} overshoots, ${s.misses} misses`);
+        });
+      }
+
+      return lines.filter(l => l !== null).join('\n');
+    }
+
+    document.getElementById('copySummaryBtn').addEventListener('click', () => {
+      const text = buildPlainSummary();
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Summary copied to clipboard!');
+      } catch (err) {
+        showToast('Unable to copy automatically.');
+      }
+      document.body.removeChild(ta);
+    });
+
+    document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+      const payload = {
+        ...state,
+        holdRecommendations: computeHoldRecommendations(),
+        exportedAt: new Date().toISOString()
+      };
+      downloadBlob(JSON.stringify(payload, null, 2), 'aac_assessment.json', 'application/json');
+      showToast('Downloaded aac_assessment.json');
+    });
+
+    document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+      const rows = [['Section', 'Metric', 'Value']];
+      rows.push(['Meta', 'Participant', state.meta.participantName || '']);
+      rows.push(['Meta', 'Input Method', state.meta.inputMethod]);
+      Object.keys(SIZE_CONFIG).forEach(k => {
+        const r = state.tap.results[k];
+        if (r) {
+          rows.push(['Tap', `${SIZE_CONFIG[k].label} Accuracy %`, r.accuracy]);
+          rows.push(['Tap', `${SIZE_CONFIG[k].label} Avg Reaction ms`, r.avgReaction]);
+          rows.push(['Tap', `${SIZE_CONFIG[k].label} Avg Drag px`, r.avgDrag]);
+        }
+      });
+      const h = computeHoldRecommendations();
+      if (h) {
+        rows.push(['Hold', 'Avg Hold ms', h.avgHold]);
+        rows.push(['Hold', 'Max Hold ms', h.maxHold]);
+        rows.push(['Hold', 'Suggested Debounce ms', h.debounce]);
+        rows.push(['Hold', 'Suggested Cooldown ms', h.cooldown]);
+      }
+      Object.values(state.scan.results).forEach(s => {
+        rows.push(['Scan', `${s.intervalMs}ms Accuracy %`, s.accuracy]);
+        rows.push(['Scan', `${s.intervalMs}ms Overshoots`, s.overshoots]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadBlob(csv, 'aac_assessment.csv', 'text/csv');
+      showToast('Downloaded aac_assessment.csv');
+    });
+
+    function downloadBlob(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function avg(arr) {
+      if (!arr || !arr.length) return 0;
+      return Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+    }
+
+    // Initialize default views
+    renderTapSizeCards();
+    renderResultsDashboard();
+  </script>
+</body>
+</html>
